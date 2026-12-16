@@ -2,6 +2,7 @@ import os
 import time
 import random
 import threading
+import traceback
 from datetime import datetime
 from flask import Flask, render_template, jsonify, request
 from instagrapi import Client
@@ -134,6 +135,7 @@ def bot_loop():
         except Exception as e:
             error_log = f"Loop Error: {str(e)[:100]}"
             print(f"[Bot Loop Error] {e}", flush=True)
+            traceback.print_exc()
             if "login_required" in str(e) or "467" in str(e):
                 bot_running = False
                 bot_status = "error"
@@ -238,8 +240,9 @@ def start_bot():
     except Exception as e:
         bot_running = False
         bot_status = "error"
-        error_log = f"Login Failed: {str(e)[:150]}"
+        error_log = f"Login Failed: {repr(e)}"
         print(f"[Startup Error] {error_log}", flush=True)
+        traceback.print_exc()
 
 def stop_bot():
     global bot_running, bot_status, scheduler
