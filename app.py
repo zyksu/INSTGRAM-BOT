@@ -192,9 +192,12 @@ def start_bot():
         return
     bot_status = "starting"
     error_log = ""
-    print("[Start] Logging in...", flush=True)
+    print("[Start] Injecting session cookies directly...", flush=True)
     try:
         cl = Client()
+        if config.PROXY_URL:
+            cl.set_proxy(config.PROXY_URL)
+
         cl.set_device({
             "app_version": "269.0.0.18.75",
             "android_version": 26,
@@ -210,21 +213,38 @@ def start_bot():
             "phone_id": "b8c1f8a8-3e1c-4f8a-bc4e-5b7a2f4c8d2e",
             "advertising_id": "6f0b4c8a-1a2b-3c4d-5e6f-7a8b9c0d1e2f"
         })
-        cl.login_by_sessionid(config.SESSION_ID)
-        user_info = cl.user_info(cl.user_id)
-        error_log = f"Logged in as {user_info.username}"
+
+        # Bypass login_by_sessionid and inject cookies directly
+        cl.set_settings({
+            "cookies": {
+                "sessionid": config.SESSION_ID,
+                "csrftoken": config.CSRF_TOKEN,
+                "ds_user_id": config.DS_USER_ID,
+                "ig_did": config.IG_DID
+            },
+            "user_id": config.DS_USER_ID,
+            "username": config.BOT_USERNAME
+        })
+
+        error_log = f"Cookies set for {config.BOT_USERNAME}"
         print(f"[IG] {error_log}", flush=True)
 
-        try:
-            thread_info = cl.direct_thread(config.GROUP_ID)
-            current_members = set(str(u.pk) for u in thread_info.users)
-        except:
-            pass
-
+        # Test direct_messages instead of user_info
         try:
             msgs = cl.direct_messages(config.GROUP_ID, amount=1)
             if msgs:
                 last_seen_msg_id = msgs[0].id
+            print("[IG] Direct messages access OK", flush=True)
+        except Exception as e:
+            error_log = f"API Blocked: {str(e)[:120]}"
+            print(f"[Startup Error] {error_log}", flush=True)
+            bot_running = False
+            bot_status = "error"
+            return
+
+        try:
+            thread_info = cl.direct_thread(config.GROUP_ID)
+            current_members = set(str(u.pk) for u in thread_info.users)
         except:
             pass
 
