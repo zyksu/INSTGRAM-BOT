@@ -44,6 +44,88 @@ def safe_send(thread_id, text):
         print(f"[Send Error] {e}", flush=True)
         return False
 
+def set_device(cl):
+    cl.set_device({
+        "app_version": "269.0.0.18.75",
+        "android_version": 26,
+        "android_release": "8.0.0",
+        "dpi": "480dpi",
+        "resolution": "1080x1920",
+        "manufacturer": "OnePlus",
+        "device": "devitron",
+        "model": "6T Dev",
+        "cpu": "qcom",
+        "version_code": "314665256",
+        "uuid": config.IG_DID,
+        "phone_id": "b8c1f8a8-3e1c-4f8a-bc4e-5b7a2f4c8d2e",
+        "advertising_id": "6f0b4c8a-1a2b-3c4d-5e6f-7a8b9c0d1e2f"
+    })
+
+def parse_netscape(cookie_text):
+    cookies = {}
+    for line in cookie_text.split('\n'):
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        parts = line.split('\t')
+        if len(parts) >= 7:
+            cookies[parts[5]] = parts[6]
+    return cookies
+
+def try_cookie_injection():
+    global cl
+    cl = Client()
+    if config.PROXY_URL:
+        cl.set_proxy(config.PROXY_URL)
+    set_device(cl)
+    cl.set_settings({
+        "cookies": {
+            "sessionid": config.SESSION_ID,
+            "csrftoken": config.CSRF_TOKEN,
+            "ds_user_id": config.DS_USER_ID,
+            "ig_did": config.IG_DID
+        },
+        "user_id": config.DS_USER_ID,
+        "username": config.BOT_USERNAME
+    })
+    msgs = cl.direct_messages(config.GROUP_ID, amount=1)
+    return msgs
+
+def try_session_login():
+    global cl
+    cl = Client()
+    if config.PROXY_URL:
+        cl.set_proxy(config.PROXY_URL)
+    set_device(cl)
+    cl.login_by_sessionid(config.SESSION_ID)
+    cl.user_info(cl.user_id)
+    return cl.direct_messages(config.GROUP_ID, amount=1)
+
+def try_netscape_login():
+    global cl
+    if not config.NETSCAPE_COOKIES:
+        raise Exception("No Netscape cookies provided")
+    cl = Client()
+    if config.PROXY_URL:
+        cl.set_proxy(config.PROXY_URL)
+    set_device(cl)
+    cookies = parse_netscape(config.NETSCAPE_COOKIES)
+    cl.set_settings({
+        "cookies": cookies,
+        "user_id": cookies.get("ds_user_id", config.DS_USER_ID),
+        "username": config.BOT_USERNAME
+    })
+    return cl.direct_messages(config.GROUP_ID, amount=1)
+
+def try_password_login():
+    global cl
+    cl = Client()
+    if config.PROXY_URL:
+        cl.set_proxy(config.PROXY_URL)
+    set_device(cl)
+    cl.login(config.BOT_USERNAME, config.BOT_PASSWORD)
+    return cl.direct_messages(config.GROUP_ID, amount=1)
+
 def bot_loop():
     global last_seen_msg_id, bot_running, current_members, bot_status, error_log
     print("[Bot] Polling loop started", flush=True)
@@ -135,7 +217,6 @@ def bot_loop():
         except Exception as e:
             error_log = f"Loop Error: {str(e)[:100]}"
             print(f"[Bot Loop Error] {e}", flush=True)
-            traceback.print_exc()
             if "login_required" in str(e) or "467" in str(e):
                 bot_running = False
                 bot_status = "error"
@@ -145,7 +226,6 @@ def bot_loop():
         time.sleep(config.POLL_INTERVAL)
 
 def admin_dm_loop():
-    print("[AdminDM] Loop started", flush=True)
     seen_dm_ids = set()
     while bot_running:
         try:
@@ -187,59 +267,51 @@ def scheduled_messages():
         safe_send(config.GROUP_ID, text)
 
 def start_bot():
-    global bot_running, cl, error_log, current_members, bot_status, scheduler
+    global bot_running, cl, error_log, current_members, bot_status, scheduler, last_seen_msg_id
     if bot_status in ("starting", "running"):
         return
     bot_status = "starting"
     error_log = ""
-    print("[Start] Injecting session cookies directly...", flush=True)
+
+    methods = [
+        ("cookie_injection", try_cookie_injection),
+        ("session_login", try_session_login),
+        ("netscape_login", try_netscape_login),
+        ("password_login", try_password_login),
+    ]
+
+    last_err = None
+    for attempt in range(5):
+        random.shuffle(methods)
+        for name, fn in methods:
+            try:
+                print(f"[Login Attempt] Trying {name}...", flush=True)
+                msgs = fn()
+                if msgs:
+                    last_seen_msg_id = msgs[0].id
+                print(f"[Login Success] via {name}", flush=True)
+                error_log = f"Logged in via {name}"
+                goto_running = True
+                break
+            except Exception as e:
+                last_err = f"{name}: {str(e)[:100]}"
+                print(f"[Login Failed] {name} -> {e}", flush=True)
+                time.sleep(3)
+        else:
+            goto_running = False
+
+        if goto_running:
+            break
+        time.sleep(5)
+
+    if not goto_running:
+        bot_status = "error"
+        bot_running = False
+        error_log = f"All login methods failed: {last_err}"
+        print(f"[Startup Error] {error_log}", flush=True)
+        return
+
     try:
-        cl = Client()
-        if config.PROXY_URL:
-            cl.set_proxy(config.PROXY_URL)
-
-        cl.set_device({
-            "app_version": "269.0.0.18.75",
-            "android_version": 26,
-            "android_release": "8.0.0",
-            "dpi": "480dpi",
-            "resolution": "1080x1920",
-            "manufacturer": "OnePlus",
-            "device": "devitron",
-            "model": "6T Dev",
-            "cpu": "qcom",
-            "version_code": "314665256",
-            "uuid": config.IG_DID,
-            "phone_id": "b8c1f8a8-3e1c-4f8a-bc4e-5b7a2f4c8d2e",
-            "advertising_id": "6f0b4c8a-1a2b-3c4d-5e6f-7a8b9c0d1e2f"
-        })
-
-        cl.set_settings({
-            "cookies": {
-                "sessionid": config.SESSION_ID,
-                "csrftoken": config.CSRF_TOKEN,
-                "ds_user_id": config.DS_USER_ID,
-                "ig_did": config.IG_DID
-            },
-            "user_id": config.DS_USER_ID,
-            "username": config.BOT_USERNAME
-        })
-
-        error_log = f"Cookies set for {config.BOT_USERNAME}"
-        print(f"[IG] {error_log}", flush=True)
-
-        try:
-            msgs = cl.direct_messages(config.GROUP_ID, amount=1)
-            if msgs:
-                last_seen_msg_id = msgs[0].id
-            print("[IG] Direct messages access OK", flush=True)
-        except Exception as e:
-            error_log = f"API Blocked: {str(e)[:120]}"
-            print(f"[Startup Error] {error_log}", flush=True)
-            bot_running = False
-            bot_status = "error"
-            return
-
         try:
             thread_info = cl.direct_thread(config.GROUP_ID)
             current_members = set(str(u.pk) for u in thread_info.users)
@@ -255,14 +327,13 @@ def start_bot():
         scheduler.add_job(scheduled_messages, 'cron', minute='*')
         scheduler.start()
 
-        # Send active message on startup
+        # Send active message
         safe_send(config.GROUP_ID, "Bot is Active now 🟢")
 
     except Exception as e:
         bot_running = False
         bot_status = "error"
-        error_log = f"Login Failed: {repr(e)}"
-        print(f"[Startup Error] {error_log}", flush=True)
+        error_log = f"Post-login error: {repr(e)}"
         traceback.print_exc()
 
 def stop_bot():
@@ -306,7 +377,7 @@ def api_stats():
         "last_activity": stats["last_activity"],
     })
 
-# Auto-start bot when deployed
+# Auto start on deploy
 threading.Thread(target=start_bot, daemon=True).start()
 
 if __name__ == '__main__':
