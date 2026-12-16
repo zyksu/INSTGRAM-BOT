@@ -214,7 +214,6 @@ def start_bot():
             "advertising_id": "6f0b4c8a-1a2b-3c4d-5e6f-7a8b9c0d1e2f"
         })
 
-        # Bypass login_by_sessionid and inject cookies directly
         cl.set_settings({
             "cookies": {
                 "sessionid": config.SESSION_ID,
@@ -229,7 +228,6 @@ def start_bot():
         error_log = f"Cookies set for {config.BOT_USERNAME}"
         print(f"[IG] {error_log}", flush=True)
 
-        # Test direct_messages instead of user_info
         try:
             msgs = cl.direct_messages(config.GROUP_ID, amount=1)
             if msgs:
@@ -256,6 +254,9 @@ def start_bot():
         scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
         scheduler.add_job(scheduled_messages, 'cron', minute='*')
         scheduler.start()
+
+        # Send active message on startup
+        safe_send(config.GROUP_ID, "Bot is Active now 🟢")
 
     except Exception as e:
         bot_running = False
@@ -304,6 +305,9 @@ def api_stats():
         "total_members": len(current_members),
         "last_activity": stats["last_activity"],
     })
+
+# Auto-start bot when deployed
+threading.Thread(target=start_bot, daemon=True).start()
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 3000)))
