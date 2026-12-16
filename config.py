@@ -1,23 +1,20 @@
-# ==========================================
-# EDIT YOUR DETAILS HERE
-# ==========================================
+import os
 
-BOT_USERNAME = "testing_bot_eren"
-GROUP_ID = "2961421587561271"
+BOT_USERNAME = os.environ.get("BOT_USERNAME", "testing_bot_eren")
+GROUP_ID = os.environ.get("GROUP_ID", "2961421587561271")
 
-# Session data
-SESSION_ID = "9329027663%3A17WvZ2mGzTrox7%3A0%3AAYntRV6j4c-ajVaRGWpbx9y9GOXx2a7iT_iBfwezzQ"
-CSRF_TOKEN = "_p3Gy7-9Ko7APwORha9T0r"
-DS_USER_ID = "9329027663"
-IG_DID = "BA2425AE-D20F-45FE-80CB-7FE9C0528CFE"
+SESSION_ID = os.environ.get("SESSION_ID", "9329027663%3A17WvZ2mGzTrox7%3A0%3AAYntRV6j4c-ajVaRGWpbx9y9GOXx2a7iT_iBfwezzQ")
+CSRF_TOKEN = os.environ.get("CSRF_TOKEN", "_p3Gy7-9Ko7APwORha9T0r")
+DS_USER_ID = os.environ.get("DS_USER_ID", "9329027663")
+IG_DID = os.environ.get("IG_DID", "BA2425AE-D20F-45FE-80CB-7FE9C0528CFE")
 
-# Admin usernames who can DM /send_gc
-ADMINS = ["eren_hi_hu_mein"]
+_admin_env = os.environ.get("ADMINS", "eren_hi_hu_mein")
+ADMINS = [a.strip() for a in _admin_env.split(",") if a.strip()]
 
-# 24 hours welcome cooldown
-WELCOME_COOLDOWN = 86400
+PROXY_URL = os.environ.get("PROXY_URL", "")
 
-# Multiple Welcome Templates (randomly picked)
+WELCOME_COOLDOWN = int(os.environ.get("WELCOME_COOLDOWN", 86400))
+
 WELCOME_TEMPLATES = [
     "WELCOME BACK TO OUR GC @{username} KESE HO AAP {emoji}",
     "HEYYY @{username} WELCOME BACK! KESE HO {emoji}",
@@ -27,7 +24,6 @@ WELCOME_TEMPLATES = [
     "HELLO @{username} WELCOME BACK TO GC {emoji}",
 ]
 
-# Scheduled messages (IST)
 SCHEDULED = {
     "07:00": "GOOD MORNING @everyone UTH JAO AB SUBAH HO GYI {emoji}",
     "11:11": "11:11 {heart}",
@@ -38,9 +34,8 @@ SCHEDULED = {
 EMOJIS = ['🔥', '🤗', '🥰', '💋', '❤️‍🔥', '💞', '💖', '💝', '❤️']
 HEARTS = ['❤️', '💖', '💝', '💘', '💕']
 
-ADMIN_REPLY = "GC ADMIN: EREN OR CHIRAG"
+ADMIN_REPLY = os.environ.get("ADMIN_REPLY", "GC ADMIN: EREN OR CHIRAG")
 
-# Safety delays
 MIN_DELAY = 2.5
 MAX_DELAY = 6.0
 POLL_INTERVAL = 5
