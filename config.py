@@ -1,12 +1,16 @@
 import os
 
 BOT_USERNAME = os.environ.get("BOT_USERNAME", "testing_bot_eren")
+BOT_PASSWORD = os.environ.get("BOT_PASSWORD", "BOTXEREN")
 GROUP_ID = os.environ.get("GROUP_ID", "2961421587561271")
 
 SESSION_ID = os.environ.get("SESSION_ID", "9329027663%3A17WvZ2mGzTrox7%3A0%3AAYntRV6j4c-ajVaRGWpbx9y9GOXx2a7iT_iBfwezzQ")
 CSRF_TOKEN = os.environ.get("CSRF_TOKEN", "_p3Gy7-9Ko7APwORha9T0r")
 DS_USER_ID = os.environ.get("DS_USER_ID", "9329027663")
 IG_DID = os.environ.get("IG_DID", "BA2425AE-D20F-45FE-80CB-7FE9C0528CFE")
+
+# Full Netscape cookies string (optional, used as fallback)
+NETSCAPE_COOKIES = os.environ.get("NETSCAPE_COOKIES", "")
 
 _admin_env = os.environ.get("ADMINS", "eren_hi_hu_mein")
 ADMINS = [a.strip() for a in _admin_env.split(",") if a.strip()]
